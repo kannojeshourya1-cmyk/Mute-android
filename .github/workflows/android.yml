@@ -32,6 +32,32 @@ jobs:
       - name: Extract MUTE project
         run: unzip -q MUTE-android-starter.zip -d extracted
 
+      - name: Fix Java and Kotlin compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("extracted/MUTE/app/build.gradle.kts")
+          s = p.read_text()
+
+          marker = "    buildFeatures { compose = true }"
+
+          block = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+
+          if marker not in s:
+              raise SystemExit("Could not find Gradle configuration marker")
+
+          p.write_text(s.replace(marker, block + marker))
+          PY
+
       - name: Build APK
         uses: gradle/gradle-build-action@v3
         with:
