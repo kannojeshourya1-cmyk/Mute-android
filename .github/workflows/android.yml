@@ -30,7 +30,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract MUTE project
-        run: unzip -o MUTE-android-0.6.1-source-beta.zip -d extracted
+        run: unzip -o MUTE-android-0.7.0-source-beta.zip -d extracted
 
       - name: Fix Java and Kotlin compatibility
         run: |
