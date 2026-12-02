@@ -30,7 +30,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract MUTE project
-        run:  unzip -o MUTE-android-0.7.2-browser-only-source.zip -d extracted
+        run:  MUTE-android-0.7.3-dns-diagnostic-source.zip
 
       - name: Fix Java and Kotlin compatibility
         run: |
