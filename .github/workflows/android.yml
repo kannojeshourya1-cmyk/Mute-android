@@ -23,16 +23,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      
-  
-
       - name: Install Android SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract MUTE project
         run: unzip -o MUTE-android-0.8.5-no-notification-access.zip -d extracted
 
-      - name: Fix Java and Kotlin compatibility
+      - name: Configure Java and Kotlin
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -53,19 +50,67 @@ jobs:
           """
 
           if marker not in s:
-              raise SystemExit("Could not find Gradle configuration marker")
+              raise SystemExit("Gradle configuration marker not found")
 
           p.write_text(s.replace(marker, block + marker))
           PY
 
-      - name: Build APK
+      - name: Configure release signing
+        env:
+          MUTE_KEYSTORE_BASE64: ${{ secrets.MUTE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$MUTE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mute-release.jks"
+          test -s "$RUNNER_TEMP/mute-release.jks"
+          echo "MUTE_KEYSTORE_PATH=$RUNNER_TEMP/mute-release.jks" >> "$GITHUB_ENV"
+
+      - name: Add signing configuration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("extracted/MUTE/app/build.gradle.kts")
+          s = p.read_text()
+
+          marker = "    buildFeatures { compose = true }"
+
+          block = """
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(System.getenv("MUTE_KEYSTORE_PATH")!!)
+                      storePassword = System.getenv("MUTE_STORE_PASSWORD")!!
+                      keyAlias = System.getenv("MUTE_KEY_ALIAS")!!
+                      keyPassword = System.getenv("MUTE_KEY_PASSWORD")!!
+                  }
+              }
+
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+
+          """
+
+          if marker not in s:
+              raise SystemExit("Gradle signing insertion point not found")
+
+          p.write_text(s.replace(marker, block + marker))
+          PY
+
+      - name: Build signed Release APK
         uses: gradle/gradle-build-action@v3
+        env:
+          MUTE_STORE_PASSWORD: ${{ secrets.MUTE_STORE_PASSWORD }}
+          MUTE_KEY_PASSWORD: ${{ secrets.MUTE_KEY_PASSWORD }}
+          MUTE_KEY_ALIAS: ${{ secrets.MUTE_KEY_ALIAS }}
         with:
           gradle-version: '8.11.1'
-          arguments: -p extracted/MUTE assembleDebug
+          arguments: -p extracted/MUTE assembleRelease
 
-      - name: Upload APK
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: MUTE-APK
-          path: extracted/MUTE/app/build/outputs/apk/debug/app-debug.apk
+          name: MUTE-Release-APK
+          path: extracted/MUTE/app/build/outputs/apk/release/app-release.apk
+
