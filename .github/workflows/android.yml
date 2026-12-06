@@ -27,7 +27,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract MUTE project
-        run:  unzip -o MUTE-android-0.9.0-ui-polish.zip -d extracted
+        run:  unzip -o MUTE-android-0.9.0-edge-to-edge-ui-fix.zip -d extracted
 
       - name: Configure Java and Kotlin
         run: |
